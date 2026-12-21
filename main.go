@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	"github.com/patriceckhart/zot/packages/agent/ext"
@@ -17,8 +18,9 @@ type config struct {
 }
 
 var (
-	cfg   config
-	cfgMu sync.Mutex
+	cfg      config
+	cfgMu    sync.Mutex
+	lookPath = exec.LookPath
 )
 
 // extDir returns the directory the extension was launched from.
@@ -123,22 +125,22 @@ func linuxPlayerCmd(sp string) (*exec.Cmd, error) {
 	// List of potential MP3 players
 	players := []string{"gst-launch-1.0", "pw-play", "paplay", "ffplay", "cvlc", "mpg123"}
 	for _, player := range players {
-		if bin, err := exec.LookPath(player); err == nil {
-			switch bin {
-			case "gst-launch-1.0":
+		if bin, err := lookPath(player); err == nil {
+			switch {
+			case strings.Contains(bin, "gst-launch-1.0"):
 				// GStreamer player
 				uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(absPath)}).String()
 				return exec.Command(bin, "-q", "playbin", "uri="+uri), nil
-			case "pw-play", "paplay":
+			case strings.Contains(bin, "pw-play"), strings.Contains(bin, "paplay"):
 				// PipeWire native player or PulseAudio player
 				return exec.Command(bin, absPath), nil
-			case "ffplay":
+			case strings.Contains(bin, "ffplay"):
 				// FFmpeg's ffplay
 				return exec.Command(bin, "-nodisp", "-autoexit", "-loglevel", "quiet", absPath), nil
-			case "cvlc":
+			case strings.Contains(bin, "cvlc"):
 				// Command line wrapper for VLC
 				return exec.Command(bin, "--play-and-exit", "--quiet", absPath), nil
-			case "mpg123":
+			case strings.Contains(bin, "mpg123"):
 				// CLI MP3 players
 				return exec.Command(bin, "-q", absPath), nil
 			}
